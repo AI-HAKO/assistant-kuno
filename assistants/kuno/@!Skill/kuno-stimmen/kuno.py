@@ -27,14 +27,20 @@ Befehle
                                                        dann 3x „eins“ … „acht“ im Tempo zählen →
                                                        <ordner>/<tempo>/1.wav … + zaehlstimme.json
                                                        (Ankerpunkt je Wort); dann --zaehlen <ordner>
-    spielen  <stueck.md> --stimme S [--fassung betont|allein] [--geraet CP300]
+    spielen  <stueck.md> --stimme S [--fassung betont|allein] [--geraet <midi-ausgang>]
              [--warten 5] [--hintergrund 64] [--anschlag N] [--tempo N]
                                                        Fassung live auf dem Klavier spielen (MIDI)
     aufnahme <stueck.md> <aufnahme.wav> --stimme S [--fassung betont|allein] --ziel <ordner>
              [--zusatz ""]                             Aufnahme (GarageBand-WAV) → MP3 mit Vorzähler
-    klavier  <stueck.md> --serie "S:betont,S:allein,..." --ziel <ordner> [--geraet "CP300 Port2"]
-             [--eingang UMC] [--hintergrund 64] [--zusatz ""]
+    klavier  <stueck.md> --serie "S:betont,S:allein,..." --ziel <ordner> [--geraet <midi-ausgang>]
+             [--eingang <audio-eingang>] [--hintergrund 64] [--zusatz ""]
                                                        spielt und nimmt selbst auf (ohne GarageBand)
+
+Einstellungen (spielen, klavier): @Data/assistant-kuno/einstellungen.yaml im Projekt,
+    flaches YAML, z. B.
+        klavier: "CP300 Port2"     Teil des Namens des MIDI-Ausgangs
+        eingang: "UMC"             Teil des Namens des Audio-Eingangs
+    Optionen gehen vor. Ohne Klavier brechen spielen und klavier ab; mp3 nimmt den SoundFont.
 
 Dateinamen der MP3s: <Register> allein_<Titel>.mp3 und <Register> zus._<Titel>.mp3
     („zus.“ = betont, die übrigen Stimmen klingen leise mit), z. B.
@@ -110,6 +116,37 @@ STEPS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11, "H": 11}
 
 class KunoError(Exception):
     pass
+
+
+# ---------------------------------------------------------------- Einstellungen
+
+EINSTELLUNGEN = Path("@Data/assistant-kuno/einstellungen.yaml")   # relativ zum Projekt
+
+
+def einstellungen(datei: Path = EINSTELLUNGEN) -> dict[str, str]:
+    """Flaches YAML ohne PyYAML: je Zeile 'schlüssel: "wert"', '#' leitet einen Kommentar ein."""
+    werte: dict[str, str] = {}
+    if not datei.is_file():
+        return werte
+    for zeile in datei.read_text(encoding="utf-8").splitlines():
+        m = re.match(r'^\s*([A-Za-z_][\w-]*)\s*:\s*(?:"([^"]*)"|\'([^\']*)\'|([^#]*?))\s*(?:#.*)?$', zeile)
+        if not m:
+            continue
+        wert = next((g for g in m.groups()[1:] if g is not None), "").strip()
+        if wert:
+            werte[m.group(1)] = wert
+    return werte
+
+
+def klavier_aus(args) -> tuple[str, str | None]:
+    """MIDI-Ausgang und Audio-Eingang: zuerst die Option, dann die Einstellung, sonst keiner."""
+    e = einstellungen()
+    geraet = getattr(args, "geraet", None) or e.get("klavier")
+    eingang = getattr(args, "eingang", None) or e.get("eingang")
+    if not geraet:
+        raise KunoError(f"Kein eigenes Klavier eingestellt: {EINSTELLUNGEN} nennt kein 'klavier', "
+                        "und --geraet fehlt. Ohne Klavier erzeugt 'mp3' die MP3s mit dem SoundFont.")
+    return geraet, eingang
 
 
 # ---------------------------------------------------------------- Notation lesen
@@ -786,7 +823,8 @@ def cmd_spielen(args) -> int:
     v = VOICE_ALIASES[args.stimme.strip().upper()]
     tl, dauer = klavier_folge(piece, v, args.fassung, anschlag, args.hintergrund,
                               tempo, count_in, beats, beat_q)
-    midi = midi_oeffnen(args.geraet)
+    geraet, _ = klavier_aus(args)
+    midi = midi_oeffnen(geraet)
     print(f"Spiele {VOICE_NAMES[v]} {args.fassung} auf {midi.name}: {dauer:.0f} s, "
           f"Start in {args.warten:.0f} s – jetzt in GarageBand auf Aufnahme drücken.", flush=True)
     abspielen(midi, tl, args.warten)
@@ -1142,8 +1180,12 @@ def cmd_klavier(args) -> int:
         if f not in ("betont", "allein"):
             raise KunoError(f"Fassung '{f}' unbekannt (betont oder allein)")
         serie.append((VOICE_ALIASES[s.strip().upper()], f))
-    midi = midi_oeffnen(args.geraet)
-    rec = CoreAudioAufnahme(args.eingang)
+    geraet, eingang = klavier_aus(args)
+    if not eingang:
+        raise KunoError(f"Kein Audio-Eingang eingestellt: {EINSTELLUNGEN} nennt kein 'eingang', "
+                        "und --eingang fehlt.")
+    midi = midi_oeffnen(geraet)
+    rec = CoreAudioAufnahme(eingang)
     print(f"Klavier: {midi.name}; Aufnahme: {rec.name}; {len(serie)} Fassung(en)", flush=True)
     for v, f in serie:
         tl, dauer = klavier_folge(piece, v, f, anschlag, args.hintergrund, tempo, count_in, beats, beat_q)
@@ -1582,8 +1624,8 @@ def main(argv=None) -> int:
     p.set_defaults(fn=cmd_stimme)
     p = sub.add_parser("klavier"); p.add_argument("datei"); p.add_argument("--ziel", required=True)
     p.add_argument("--serie", required=True, help='z. B. "A:betont,A:allein,T:betont"')
-    p.add_argument("--geraet", default="CP300 Port2", help="Teil des Namens des MIDI-Ausgangs")
-    p.add_argument("--eingang", default="UMC", help="Teil des Namens des Audio-Eingangs")
+    p.add_argument("--geraet", help="Teil des Namens des MIDI-Ausgangs (Standard: 'klavier' der Einstellungen)")
+    p.add_argument("--eingang", help="Teil des Namens des Audio-Eingangs (Standard: 'eingang' der Einstellungen)")
     p.add_argument("--zusatz", default="", help="Anhang am Dateinamen (Standard: keiner)")
     p.add_argument("--anschlag", type=int)
     p.add_argument("--hintergrund", type=int, default=64)
@@ -1598,7 +1640,7 @@ def main(argv=None) -> int:
             p.add_argument("--zusatz", default="", help="Anhang am Dateinamen (Standard: keiner)")
             zaehl_optionen(p)
         else:
-            p.add_argument("--geraet", default="CP300 Port2", help="Teil des Namens des MIDI-Ausgangs")
+            p.add_argument("--geraet", help="Teil des Namens des MIDI-Ausgangs (Standard: 'klavier' der Einstellungen)")
             p.add_argument("--warten", type=float, default=5, help="Sekunden bis zum Start")
             p.add_argument("--anschlag", type=int)
             p.add_argument("--hintergrund", type=int, default=64,
