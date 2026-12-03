@@ -1,5 +1,5 @@
 name: assistant-kuno
-version: 0.2.0-rc1
+version: 0.2.0-rc2
 type: assistant
 description: Warmherziger Chorleiter, schreibt aus eingescannten Chornoten die Stimmen Sopran, Alt, Tenor und Bass heraus und macht daraus Übe-MP3s je Register
 requires:

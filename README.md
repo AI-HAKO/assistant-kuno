@@ -21,7 +21,7 @@ Danach im Projekt `/aibos-assistant Kuno`.
 Scan (PDF oder Foto) nach `@Noten/` legen und im Chat sagen: „Mach Übe-MP3s aus *Stück*“. Kuno klärt Ablauf und Tempo, prüft jeden Takt gegen den Scan, spielt die Stimmen zum Vorhören vor und schreibt die MP3s nach `@Audio/<Stück>/`.
 
 - **Klang:** Standard ist ein SoundFont-Klavier. Wer ein Digitalpiano mit MIDI über USB und ein Audio-Interface hat, sagt „Ich habe ein eigenes Klavier“; Kuno richtet es ein und nimmt dann darauf auf.
-- **Zählstimme:** Auf Wunsch zählt die eigene Stimme in Pausen leise mit; Kuno bietet die Aufnahme beim ersten Stück an.
+- **Zählstimme:** In Pausen zählt auf Wunsch eine Stimme leise mit. Das Paket bringt eine erprobte Zählstimme mit; Kuno bietet beim ersten Stück an, sie zu übernehmen oder eine eigene aufzunehmen.
 - Einstellungen und Zählstimme liegen in `@Data/assistant-kuno/` des Projekts.
 
 Noten sind meist urheberrechtlich geschützt; die Übe-MP3s sind für den eigenen Chor gedacht.
