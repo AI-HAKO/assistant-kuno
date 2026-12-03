@@ -1,18 +1,19 @@
 ---
 name: kuno-stimmen
-version: 0.1.3
+version: 0.2.0
 description: >
   Schreibt aus eingescannten Chornoten (PDF/Foto in @Noten/) die Stimmen Sopran, Alt, Tenor
   und Bass heraus (Audiveris, Prüfung Takt für Takt gegen den Scan, Kuno-Notation
   @Noten/<Stück>.md) und erzeugt je Register MP3s zum Üben in @Audio/<Stück>/: allein und
-  hervorgehoben, standardmäßig auf dem eigenen Klavier des Users (Yamaha CP300)
-  aufgenommen, sonst mit SoundFont-Klavier oder Chor-Klang. Verwenden bei "Mach Übe-MP3s aus …",
-  "Stimmen herausschreiben", "Chornoten zu MP3", "Sopran/Alt/Tenor/Bass zum Üben".
+  hervorgehoben, mit SoundFont-Klavier oder, wenn eingerichtet, auf dem eigenen Klavier
+  aufgenommen. Verwenden bei "Mach Übe-MP3s aus …", "Stimmen herausschreiben",
+  "Chornoten zu MP3", "Sopran/Alt/Tenor/Bass zum Üben", "Ich habe ein eigenes Klavier",
+  "Zählstimme aufnehmen".
 ---
 
 # Chorstimmen zu Übe-MP3s
 
-Alle Befehle laufen über die Arbeitspferde, jeder als **einzelner** Bash-Aufruf ohne `cd`, `;`, `&&`, `|`. Pfade aus Ausgaben übernimmst du wörtlich. `<skill>` ist der Ordner dieser Datei, `<scratch>` dein Scratchpad.
+Alle Befehle laufen über die Arbeitspferde, jeder als **einzelner** Bash-Aufruf ohne `cd`, `;`, `&&`, `|`, im Projekt als Arbeitsverzeichnis. Pfade aus Ausgaben übernimmst du wörtlich. `<skill>` ist der Ordner dieser Datei, `<scratch>` dein Scratchpad.
 
 | Programm | Aufruf |
 |---|---|
@@ -20,6 +21,19 @@ Alle Befehle laufen über die Arbeitspferde, jeder als **einzelner** Bash-Aufruf
 | Kunos Werkzeug | `~/.aibos/bin/kuno-python <skill>/kuno.py <befehl> …` (Befehle im Kopf von `kuno.py`) |
 
 Fehlt ein Programm (Exit 127), meldest du: „Das Paket worker-audiveris bzw. worker-kuno ist nicht vollständig geladen; `aibos --fetch`.“ Mehr nicht.
+
+**Fragen** stellst du nach den Regeln *Rückfragen und Entscheidungen* deines Rollentexts: Frage für Frage im Auswahlwerkzeug, die Empfehlung zuerst. **Geschrieben** wird erst nach Ja: Notation, MP3s, Einstellungen und Zählstimme.
+
+## Einstellungen
+
+Was je Anwender gilt, liegt in `@Data/assistant-kuno/` des Projekts:
+
+| Datei, Ordner | Inhalt |
+|---|---|
+| `@Data/assistant-kuno/einstellungen.yaml` | eigenes Klavier (`klavier:`, Teil des Namens des MIDI-Ausgangs) und Audio-Eingang (`eingang:`), flaches YAML |
+| `@Data/assistant-kuno/Zählstimme/<tempo>/` | die eigene Zählstimme (Abschnitt *Zählstimme*) |
+
+Lies `einstellungen.yaml` zu Beginn mit Read, wenn es die Datei gibt. Fehlt sie oder nennt sie kein `klavier`, gibt es kein eigenes Klavier: Standard ist dann das SoundFont-Klavier. `kuno.py` liest die Datei selbst; Optionen (`--geraet`, `--eingang`) gehen vor.
 
 ## Ablauf
 
@@ -31,23 +45,27 @@ Fehlt ein Programm (Exit 127), meldest du: „Das Paket worker-audiveris bzw. wo
    - Vorzeichen gelten bis zum Taktende; Haltebögen über den Taktstrich beachten.
    - Abschnitte einstimmig oder zweistimmig (Frauen/Männer)? Dann beide Stimmen gleich schreiben.
    - Prüfe Akkordsymbole gegen den Zusammenklang; ein Widerspruch zeigt meist einen Lesefehler.
-5. **Kuno-Notation schreiben:** `@Noten/<Stück>.md` mit Frontmatter (`titel`, `quelle`, `takt`, `tempo` in Vierteln je Minute, `einzaehlen`, `ablauf`) und Abschnitten `## <Name>` mit Zeilen `S:`, `A:`, `T:`, `B:`; Format im Kopf von `kuno.py`. Den **Ablauf** (Strophen, Refrain, D.C. al Fine, Klammern) und das **Tempo** legst du vorher mit dem User fest; Vorschlag für den Ablauf: so oft wie Strophen, mit Refrain dazwischen wie notiert. Beim Tempo nennst du das notierte und fragst, ob es so bleiben soll (beim ersten Stück wollte der User 140 statt 150). `anschlag:` musst du nicht setzen, Standard ist 70 (vom User gewählt). Setze immer `zaehlen: "@Audio/Zählstimme"` (siehe *Zählstimme*).
+5. **Kuno-Notation schreiben:** `@Noten/<Stück>.md` mit Frontmatter (`titel`, `quelle`, `takt`, `tempo` in Vierteln je Minute, `einzaehlen`, `ablauf`) und Abschnitten `## <Name>` mit Zeilen `S:`, `A:`, `T:`, `B:`; Format im Kopf von `kuno.py`. Den **Ablauf** (Strophen, Refrain, D.C. al Fine, Klammern) und das **Tempo** legst du vorher mit dem User fest; Vorschlag für den Ablauf: so oft wie Strophen, mit Refrain dazwischen wie notiert. Beim Tempo nennst du das notierte als Empfehlung und fragst, ob es so bleiben soll; oft ist etwas langsamer zum Üben angenehmer. `anschlag:` musst du nicht setzen, der erprobte Standard ist 70. `zaehlen: "@Data/assistant-kuno/Zählstimme"` setzt du nur, wenn es dort eine Zählstimme gibt (siehe *Zählstimme*).
 6. **Prüfen:** `kuno.py pruefen @Noten/<Stück>.md` muss `OK` melden (Taktlängen, Stimmenzahl). Hinweise zum Umfang ansehen.
-7. **Erst SoundFont-Probe hören:** Erzeuge zuerst die SoundFont-MP3s (unten) und spiele dem User jede Stimme „allein“ mit `/usr/bin/afplay` vor (die ersten 1–2 Minuten reichen). Korrigiere, was er hört, und nimm erst danach auf dem Klavier auf.
-8. **MP3s — Standard ist das eigene Klavier (CP300):** Frag den User, ob CP300 und UMC202HD angeschlossen und eingeschaltet sind, prüfe mit `kuno.py geraete` (muss `CP300 Port2` zeigen) und nimm dann auf wie unter *Mit dem eigenen Klavier aufnehmen*. Den SoundFont-Klang findet der User zu synthetisch; nur wenn das Klavier nicht verfügbar ist oder der User es wünscht, erzeugst du SoundFont-MP3s: `kuno.py mp3 @Noten/<Stück>.md --ziel "@Audio/<Stück>"`; Ohne `--fertig` landen sie in `@Audio/<Stück>/Probe/` (Proben zum Vorhören), mit `--fertig` direkt in `@Audio/<Stück>/`; Optionen `--klang chor`, `--tempo N`, `--einzaehlen N`, `--nur S,A`, `--fassung allein|betont|beide`, `--hintergrund N` (Lautstärke der mitklingenden Stimmen 0..127, Standard 64; der User fand 38 zu leise), `--anschlag N` (Anschlagstärke 1..127, weicher = kleiner; auch als `anschlag:` im Frontmatter; Standard 70, der User mag 70 lieber als 100). Der Klavierklang ist gebunden (jeder Ton klingt 0,06 s in den nächsten hinein) und warm (sanfter Tiefpass bei 4 kHz, gegen das Blecherne), ohne Hall; so hat ihn der User nach Hörproben gewählt. Den Chorklang mag der User nicht, auch nicht mit Legato, Vibrato oder Hall; Klavier ist der Standard. Ergebnis: `Sopran allein_<Stück>.mp3`, `Sopran zus._<Stück>.mp3` (hervorgehoben) usw., mit Chor-Klang mit ` (Chor)` am Ende (siehe *Dateinamen*). Beim ersten Lauf lädt das Werkzeug den SoundFont (32 MB) nach `~/.aibos/models/worker-kuno/`.
+7. **SoundFont-MP3s und Vorhören:** `kuno.py mp3 @Noten/<Stück>.md --ziel "@Audio/<Stück>"` erzeugt die SoundFont-MP3s in `@Audio/<Stück>/Probe/`. Spiele dem User jede Stimme „allein“ mit `/usr/bin/afplay` vor (die ersten 1–2 Minuten reichen) und korrigiere, was er hört.
+8. **Fertige MP3s:**
+   - **Ohne eigenes Klavier (Standard):** Nach dem Vorhören erzeugst du die fertigen Dateien mit `kuno.py mp3 @Noten/<Stück>.md --ziel "@Audio/<Stück>" --fertig` direkt in `@Audio/<Stück>/`.
+   - **Mit eigenem Klavier** (in `einstellungen.yaml`): Frag, ob Klavier und Audio-Interface angeschlossen und eingeschaltet sind, prüfe mit `kuno.py geraete`, dass der eingestellte MIDI-Ausgang erscheint, und nimm auf wie unter *Mit dem eigenen Klavier aufnehmen*. Ist das Klavier gerade nicht verfügbar, bietest du die SoundFont-MP3s als fertige an.
+   - Optionen von `mp3`: `--klang chor` (Chor „Aah“, ohne Text), `--tempo N`, `--einzaehlen N`, `--nur S,A`, `--fassung allein|betont|beide`, `--hintergrund N` (Lautstärke der mitklingenden Stimmen 0..127, erprobter Standard 64; 38 ist zu leise), `--anschlag N` (1..127, weicher = kleiner; auch `anschlag:` im Frontmatter; erprobter Standard 70). Der Klavierklang ist gebunden (jeder Ton klingt 0,06 s in den nächsten hinein) und warm (sanfter Tiefpass bei 4 kHz, gegen das Blecherne), ohne Hall; das ist der erprobte Standard. Klavier ist dem Chorklang vorzuziehen. Beim ersten Lauf lädt das Werkzeug den SoundFont (32 MB) nach `~/.aibos/models/worker-kuno/`.
 9. **Abschluss:** Dateien mit Dauer nennen; unsichere Stellen (Takt, Stimme) offen sagen; anbieten, Stellen nach Gehör des Users zu korrigieren (dann Schritt 5–8 erneut). Nichts committen ohne Rückfrage.
 
 ## Zählstimme
 
-In Pausen ab einem halben Takt zählt eine leise Stimme die Schläge mit, und zwar mit ihrer Zahl im Takt: Endet eine Phrase auf Schlag 3 im 6/4-Takt, zählt sie „vier, fünf, sechs“, ganze Pausentakte zählt sie „eins … sechs“. Pausen nach dem letzten Ton werden nicht gezählt. Die Zählstimme ist **die eigene Stimme des Users** in `@Audio/Zählstimme/<tempo>/` (Bausteine `1.wav`–`8.wav` und `zaehlstimme.json` mit dem Ankerpunkt je Wort). Kuno nimmt den Ordner mit dem nächstgelegenen Tempo und setzt jeden Anker genau auf den Schlag. macOS-Stimmen (`--zaehlen Anna`) findet der User unnatürlich.
+In Pausen ab einem halben Takt zählt eine leise Stimme die Schläge mit, und zwar mit ihrer Zahl im Takt: Endet eine Phrase auf Schlag 3 im 6/4-Takt, zählt sie „vier, fünf, sechs“, ganze Pausentakte zählt sie „eins … sechs“. Pausen nach dem letzten Ton werden nicht gezählt. Die Zählstimme ist **die eigene Stimme des Users** in `@Data/assistant-kuno/Zählstimme/<tempo>/` (Bausteine `1.wav`–`8.wav` und `zaehlstimme.json` mit dem Ankerpunkt je Wort). Kuno nimmt den Ordner mit dem nächstgelegenen Tempo und setzt jeden Anker genau auf den Schlag. Das Paket liefert keine Zählstimme mit.
 
-- Frontmatter `zaehlen: "@Audio/Zählstimme"`, alternativ `--zaehlen <ordner>|aus` bei `mp3`, `klavier` und `aufnahme`; Lautstärke `--zaehlen-laut 0..1` (Standard 0.3, vom User bestätigt).
+- **Ohne Zählstimme:** Beim ersten Stück in einem Projekt bietest du **einmal** an, die eigene Zählroutine aufzunehmen (Empfehlung: aufnehmen, dauert etwa eine Minute). Lehnt der User ab, gibt es keine Zählstimme, und du fragst in diesem Projekt erst wieder, wenn er danach fragt. macOS-Stimmen (`--zaehlen Anna`) klingen unnatürlich; du nimmst sie nur auf ausdrücklichen Wunsch.
+- **Mit Zählstimme:** Frontmatter `zaehlen: "@Data/assistant-kuno/Zählstimme"`, alternativ `--zaehlen <ordner>|aus` bei `mp3`, `klavier` und `aufnahme`; Lautstärke `--zaehlen-laut 0..1` (erprobter Standard 0,3).
 - Bei `klavier` hört man beim Aufnehmen nur das Klavier: Holzblock-Vorzähler und Zählstimme mischt Kuno erst danach in die MP3. Das sagst du dem User vorher.
-- **Neue Zählroutine aufnehmen:** `kuno.py eingaenge` listet die Audio-Eingänge; `kuno.py stimme "@Audio/Zählstimme" --eingang Mikrofon --tempo 150` spielt einen Holzblock-Takt, danach zählt der User dreimal ruhig im Fluss „eins … acht“. Kuno findet sein Tempo, schneidet die mittlere Runde in Bausteine und behält `aufnahme-roh.wav`. Klingt ein Wort abgeschnitten (meist Zischlaute: f, s, chs), mit `--roh <ordner>/<tempo>/aufnahme-roh.wav` neu schneiden statt neu aufnehmen.
+- **Zählroutine aufnehmen** (nach Ja): `kuno.py eingaenge` listet die Audio-Eingänge; `kuno.py stimme "@Data/assistant-kuno/Zählstimme" --eingang Mikrofon --tempo 150` spielt einen Holzblock-Takt, danach zählt der User dreimal ruhig im Fluss „eins … acht“. Kuno findet sein Tempo, schneidet die mittlere Runde in Bausteine und behält `aufnahme-roh.wav`. Klingt ein Wort abgeschnitten (meist Zischlaute: f, s, chs), mit `--roh <ordner>/<tempo>/aufnahme-roh.wav` neu schneiden statt neu aufnehmen. Für ein deutlich anderes Tempo kann eine weitere Routine dazukommen (`--tempo 100`).
 
 ## Dateinamen und Ablage
 
-Damit jede Sängerin und jeder Sänger am Handy die eigene Stimme sofort findet, beginnt jeder Name mit dem **Register**, dann `allein` oder `zus.`, dann `_` und der Titel (vom User so festgelegt, 2026-12-03):
+Damit jede Sängerin und jeder Sänger am Handy die eigene Stimme sofort findet, beginnt jeder Name mit dem **Register**, dann `allein` oder `zus.`, dann `_` und der Titel:
 
 | Datei | Inhalt |
 |---|---|
@@ -55,15 +73,28 @@ Damit jede Sängerin und jeder Sänger am Handy die eigene Stimme sofort findet,
 | `@Audio/<Stück>/Sopran zus._<Stück>.mp3` | eigene Stimme voll, die übrigen leise dazu („betont“) |
 | `@Audio/<Stück>/Probe/…` | SoundFont-Proben zum Vorhören, gleiche Namen; nicht für den Chor |
 
-Im Liedordner liegen also genau die 8 Dateien für den Chor. Kein „(CP300)“ mehr im Namen: Das eigene Klavier ist der Standard. Den Namen bildet `datei_name()` in `kuno.py`; gib keine eigenen Namen vor.
+Im Liedordner liegen also genau die 8 Dateien für den Chor; mit Chor-Klang tragen sie ` (Chor)` am Ende. Den Namen bildet `datei_name()` in `kuno.py`; gib keine eigenen Namen vor.
 
-## Mit dem eigenen Klavier aufnehmen (Standard)
+## Eigenes Klavier einrichten
 
-Der bevorzugte Weg: Statt des SoundFonts spielt Kuno das Digitalpiano des Users: Yamaha CP300 per USB (MIDI), Line-Out → Behringer UMC202HD (USB-Audio). Kuno spielt das Klavier über MIDI und nimmt zugleich selbst vom UMC auf, ohne GarageBand.
+Sagt der User, er habe ein Digitalpiano mit MIDI über USB und ein Audio-Interface (oder fragt danach), liest du dein Wissen *Eigenes Klavier* und gehst so vor:
 
-- **Normalfall:** `kuno.py klavier @Noten/<Stück>.md --serie "S:betont,S:allein,A:betont,A:allein,T:betont,T:allein,B:betont,B:allein" --ziel "@Audio/<Stück>"` (gut 3 min je Fassung, also im Hintergrund starten). Je Fassung ein Takt Vorzähler mit hohen Klaviertönen, der beim Schneiden durch den gewohnten Holzblock ersetzt wird; betonte Stimme mit dem Anschlag, die übrigen mit `--hintergrund`/127 davon (Standard 64 = halb). Ergebnis `@Audio/<Stück>/Sopran zus._<Stück>.mp3`, `Sopran allein_<Stück>.mp3` usw. (siehe *Dateinamen*); die SoundFont-Proben bleiben in `Probe/`. Meldet das Werkzeug „fast übersteuert“, soll der User die Gain-Knöpfe am UMC zurückdrehen.
-- **CP300-Eigenheiten:** MIDI nur über **CP300 Port2, Kanal 1** (beim CP300 USB-Kanal 17 = „Keyboard“, spielt den am Bedienfeld gewählten Klang); Port1 = Kanal 1–16 geht an die Song-Spuren. Der **Yamaha USB-MIDI Driver** (V1.5, macOS 11–26) ist nötig und greift erst **nach einem Neustart des Macs**; vorher erscheint das CP300 in `kuno.py geraete`, überträgt aber nichts.
-- **LocalControl muss On sein** ([MIDI SETTING] am CP300). Bei Off schweigt der Klang auch für Kunos MIDI über Port2, weil Kanal 17 wie die eigene Tastatur wirkt.
-- **Fehlersuche bei „Aufnahme ist stumm“:** Erst ohne MIDI prüfen: Der User spielt ein paar Tasten. Leuchten die Signal-LEDs am UMC und kommt Ton an, aber Kunos MIDI-Akkord bleibt stumm, ist die USB-MIDI-Strecke hängen geblieben, etwa nach einem Wackelkontakt am USB-Adapter. Neu einstecken hilft nicht, nur ein **Neustart des Macs** (2026-12-02).
+1. Klavier und Interface anschließen und einschalten lassen; `kuno.py geraete` (MIDI-Ausgänge) und `kuno.py eingaenge` (Audio-Eingänge) zeigen die Namen.
+2. Den passenden MIDI-Ausgang und Eingang mit dem User wählen (Auswahl, Empfehlung zuerst), dann mit `kuno.py spielen … --geraet <name> --warten 0` kurz anspielen lassen.
+3. Die Einstellung zeigen und nach Ja schreiben:
+
+   ```yaml
+   klavier: "<Teil des Namens des MIDI-Ausgangs>"
+   eingang: "<Teil des Namens des Audio-Eingangs>"
+   ```
+
+   Ab jetzt ist das eigene Klavier der Weg für die fertigen MP3s.
+
+## Mit dem eigenen Klavier aufnehmen
+
+Kuno spielt das Klavier des Users über MIDI und nimmt zugleich selbst vom Audio-Interface auf, ohne GarageBand.
+
+- **Normalfall:** `kuno.py klavier @Noten/<Stück>.md --serie "S:betont,S:allein,A:betont,A:allein,T:betont,T:allein,B:betont,B:allein" --ziel "@Audio/<Stück>"` (gut 3 min je Fassung, also im Hintergrund starten). Gerät und Eingang kommen aus `einstellungen.yaml`. Je Fassung ein Takt Vorzähler mit hohen Klaviertönen, der beim Schneiden durch den gewohnten Holzblock ersetzt wird; betonte Stimme mit dem Anschlag, die übrigen mit `--hintergrund`/127 davon (Standard 64 = halb). Ergebnis wie unter *Dateinamen*; die SoundFont-Proben bleiben in `Probe/`. Meldet das Werkzeug „fast übersteuert“, soll der User den Gain am Interface zurückdrehen.
+- **Stumme Aufnahme, Treiber, MIDI-Port, lokale Steuerung:** steht im Wissen *Eigenes Klavier*, mit dem Yamaha CP300 und dem Behringer UMC202HD als Beispiel.
 - Das aufrufende Programm braucht die Mikrofon-Erlaubnis von macOS; ohne sie ist die Aufnahme stumm (Fehlermeldung).
-- **Mit GarageBand** (falls gewünscht): `kuno.py spielen … --stimme S --fassung betont` spielt nur; der User nimmt in GarageBand auf (Eingang Stereo „1+2 (UMC202HD)“, Kompressor/Hall aus, GarageBand braucht die Mikrofon-Erlaubnis), exportiert WAV; `kuno.py aufnahme @Noten/<Stück>.md <export.wav> --stimme S --fassung betont --ziel "@Audio/<Stück>"` macht daraus die MP3.
+- **Mit GarageBand** (falls gewünscht): `kuno.py spielen … --stimme S --fassung betont` spielt nur; der User nimmt in GarageBand auf (Eingang des Interfaces, Kompressor/Hall aus, GarageBand braucht die Mikrofon-Erlaubnis), exportiert WAV; `kuno.py aufnahme @Noten/<Stück>.md <export.wav> --stimme S --fassung betont --ziel "@Audio/<Stück>"` macht daraus die MP3.
